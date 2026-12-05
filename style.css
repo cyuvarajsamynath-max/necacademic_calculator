@@ -333,7 +333,7 @@ body.locked { overflow: hidden; }
   align-items: center;
 }
 .row-head { color: var(--muted); font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; }
-.row { margin-bottom: 10px; animation: rowIn 0.45s var(--ease-out) both; }
+.row { margin-bottom: 10px; animation: rowIn 0.45s var(--ease-out) calc(var(--n, 0) * 90ms) backwards; }
 .row.removing { animation: rowOut 0.25s ease-in forwards; }
 @keyframes rowIn  { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 @keyframes rowOut { to { opacity: 0; transform: translateX(30px); } }
@@ -507,3 +507,103 @@ body, .site-header, .subjects-panel, input, select { transition: background-colo
 .result-label, .gpa-note { text-align: center; }
 
 #confetti { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; }
+
+
+/* =====================================================
+   More animations
+   ===================================================== */
+
+/* Slow moving glow behind the splash and login screens */
+.aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.aurora i { position: absolute; border-radius: 50%; filter: blur(70px); animation: drift 14s ease-in-out infinite alternate; }
+.aurora i:nth-child(1) { width: 46vmax; height: 46vmax; left: -12vmax; top: -14vmax; background: #3b5bdb; opacity: 0.6; }
+.aurora i:nth-child(2) { width: 34vmax; height: 34vmax; right: -10vmax; bottom: -12vmax; background: #facc15; opacity: 0.2; animation-duration: 18s; animation-delay: -4s; }
+.aurora i:nth-child(3) { width: 30vmax; height: 30vmax; left: 32%; top: 38%; background: #6d4ce0; opacity: 0.3; animation-duration: 22s; animation-delay: -8s; }
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(8vmax, 6vmax) scale(1.25); }
+}
+
+/* Headline appears word by word */
+.hero h1 .w { display: inline-block; }
+#app.entered .hero h1 { animation: none; }
+#app.entered .hero h1 .w { animation: wordIn 0.8s var(--ease-out) calc(0.35s + var(--i) * 80ms) both; }
+@keyframes wordIn {
+  from { opacity: 0; transform: translateY(34px) rotate(4deg); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Scroll progress line at the top of the page */
+#scrollBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 25;
+  width: 100%;
+  height: 4px;
+  background: var(--gold);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* Glow that follows the mouse inside the two main panels */
+.subjects-panel { position: relative; --spot: rgba(30, 58, 138, 0.08); }
+.result-panel { --spot: rgba(250, 204, 21, 0.18); }
+.subjects-panel::before, .result-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), var(--spot), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.subjects-panel:hover::before, .result-panel:hover::before { opacity: 1; }
+[data-theme="dark"] .subjects-panel { --spot: rgba(157, 180, 255, 0.12); }
+
+/* Shine that sweeps across primary buttons */
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.7s ease;
+  pointer-events: none;
+}
+.btn-primary:hover::after { left: 140%; }
+
+/* Small touches */
+.brand { display: inline-block; transition: transform 0.3s var(--ease-spring); }
+.brand:hover { transform: scale(1.08) rotate(-2deg); }
+.field label { transition: color 0.2s, transform 0.25s var(--ease-out); }
+.field:focus-within label { color: var(--link); transform: translateX(4px); }
+.bump { animation: pop 0.4s var(--ease-spring); }
+.result-panel dd { display: inline-block; }
+
+/* The GPA ring breathes while empty and glows when GPA is 9 or more */
+.gauge.idle .g-track { animation: breathe 2.6s ease-in-out infinite; }
+.gauge.idle .mood { animation: bob 2s ease-in-out infinite; }
+.gauge.high .g-arc { filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.9)); }
+.gauge.high .mood { animation: bob 1.4s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { stroke: rgba(255, 255, 255, 0.14); }
+  50%      { stroke: rgba(250, 204, 21, 0.55); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+/* Sparkles when a grade is picked */
+.spark { position: fixed; z-index: 50; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; }
+
+/* Dark / light switch spreads out from the button */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+.vt *, .vt *::before, .vt *::after { transition: none !important; }
