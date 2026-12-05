@@ -1,5 +1,5 @@
-const GRADE_POINTS = { "S": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0 };
-const GRADE_COLORS = { "S": "#15803d", "A+": "#16a34a", "A": "#65a30d", "B+": "#ca8a04", "B": "#ea580c", "C": "#dc2626", "U": "#7f1d1d" };
+const GRADE_POINTS = { "O": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0 };
+const GRADE_COLORS = { "O": "#15803d", "A+": "#16a34a", "A": "#65a30d", "B+": "#ca8a04", "B": "#ea580c", "C": "#dc2626", "U": "#7f1d1d" };
 const STORAGE_KEY = "cgpahub_user";
 const THEME_KEY = "cgpahub_theme";
 
@@ -19,6 +19,8 @@ const gaugeArc = document.getElementById("gaugeArc");
 const moodEl = document.getElementById("mood");
 const confettiCanvas = document.getElementById("confetti");
 const themeBtn = document.getElementById("themeBtn");
+const gaugeEl = document.querySelector(".gauge");
+const scrollBar = document.getElementById("scrollBar");
 const toast = document.getElementById("toast");
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -259,9 +261,10 @@ document.addEventListener("click", function (event) {
 });
 
 // ---------- Subject rows ----------
-function addRow(focusIt) {
+function addRow(focusIt, index) {
   const row = document.createElement("div");
   row.className = "row";
+  row.style.setProperty("--n", index || 0);
   row.innerHTML = `
     <input type="text" class="subject-name" placeholder="Subject name" aria-label="Subject name">
     <select class="credits" aria-label="Credits">
@@ -282,7 +285,7 @@ function addRow(focusIt) {
 
 function resetRows() {
   rowsBox.innerHTML = "";
-  for (let i = 0; i < 4; i++) addRow(false);
+  for (let i = 0; i < 4; i++) addRow(false, i);
   calculate();
 }
 
@@ -382,8 +385,26 @@ function applyTheme(theme) {
 }
 themeBtn.addEventListener("click", function () {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  applyTheme(next);
   try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+
+  // New browsers: the new theme spreads out like a circle from the button
+  if (!document.startViewTransition || reduceMotion) {
+    applyTheme(next);
+    return;
+  }
+  const box = themeBtn.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  document.documentElement.classList.add("vt");
+  const transition = document.startViewTransition(function () { applyTheme(next); });
+  transition.ready.then(function () {
+    document.documentElement.animate(
+      { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
+      { duration: 650, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" }
+    );
+  });
+  transition.finished.then(function () { document.documentElement.classList.remove("vt"); });
 });
 (function initTheme() {
   let saved = null;
@@ -421,6 +442,8 @@ function calculate() {
     setGauge(0);
     moodEl.textContent = "🎯";
     wasHigh = false;
+    gaugeEl.classList.add("idle");
+    gaugeEl.classList.remove("high");
     gpaNote.textContent = "Pick a grade for at least one subject.";
   } else {
     const gpa = points / credits;
@@ -435,10 +458,12 @@ function calculate() {
     }
     if (gpa >= 9 && !wasHigh) launchConfetti();
     wasHigh = gpa >= 9;
+    gaugeEl.classList.remove("idle");
+    gaugeEl.classList.toggle("high", gpa >= 9);
     gpaNote.textContent = remarkFor(gpa);
   }
-  document.getElementById("countValue").textContent = count;
-  document.getElementById("creditValue").textContent = credits;
+  setStat(document.getElementById("countValue"), count);
+  setStat(document.getElementById("creditValue"), credits);
 }
 
 // ---------- Events ----------
@@ -472,6 +497,8 @@ rowsBox.addEventListener("click", function (event) {
       pill.setAttribute("aria-pressed", "true");
       hidden.value = pill.dataset.grade;
       row.style.setProperty("--gc", GRADE_COLORS[hidden.value]);
+      const box = pill.getBoundingClientRect();
+      sparkle(box.left + box.width / 2, box.top + box.height / 2, GRADE_COLORS[hidden.value]);
     }
     hidden.dispatchEvent(new Event("input", { bubbles: true }));
     return;
@@ -486,6 +513,69 @@ rowsBox.addEventListener("click", function (event) {
     calculate();
   }, reduceMotion ? 0 : 250);
 });
+
+// ---------- Extra animation helpers ----------
+// Little burst of dots when a grade is chosen
+function sparkle(x, y, color) {
+  if (reduceMotion) return;
+  for (let i = 0; i < 8; i++) {
+    const dot = document.createElement("span");
+    dot.className = "spark";
+    dot.style.left = x + "px";
+    dot.style.top = y + "px";
+    dot.style.background = color;
+    document.body.appendChild(dot);
+    const angle = (Math.PI * 2 * i) / 8;
+    const dist = 28 + Math.random() * 16;
+    const move = "translate(calc(-50% + " + Math.cos(angle) * dist + "px), calc(-50% + " + Math.sin(angle) * dist + "px)) scale(0)";
+    const anim = dot.animate(
+      [{ transform: "translate(-50%, -50%) scale(1)", opacity: 1 }, { transform: move, opacity: 0 }],
+      { duration: 550, easing: "ease-out" }
+    );
+    anim.onfinish = function () { dot.remove(); };
+  }
+}
+
+// Numbers pop when they change
+function setStat(el, value) {
+  if (el.textContent === String(value)) return;
+  el.textContent = value;
+  el.classList.remove("bump");
+  void el.offsetWidth;
+  el.classList.add("bump");
+}
+
+// Glow that follows the mouse inside the panels
+document.addEventListener("pointermove", function (event) {
+  const panel = event.target.closest && event.target.closest(".subjects-panel, .result-panel");
+  if (!panel) return;
+  const box = panel.getBoundingClientRect();
+  panel.style.setProperty("--mx", (event.clientX - box.left) + "px");
+  panel.style.setProperty("--my", (event.clientY - box.top) + "px");
+});
+
+// Progress line at the top while scrolling
+window.addEventListener("scroll", function () {
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  scrollBar.style.transform = "scaleX(" + (max > 0 ? Math.min(window.scrollY / max, 1) : 0) + ")";
+}, { passive: true });
+
+// Split the headline into words so they can fly in one by one
+(function splitHeadline() {
+  const title = document.getElementById("heroTitle");
+  const text = title.textContent.trim();
+  title.setAttribute("aria-label", text);
+  title.textContent = "";
+  text.split(" ").forEach(function (word, i, all) {
+    const span = document.createElement("span");
+    span.className = "w";
+    span.style.setProperty("--i", i);
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = word;
+    title.appendChild(span);
+    if (i < all.length - 1) title.appendChild(document.createTextNode(" "));
+  });
+})();
 
 // ---------- Start ----------
 resetRows();
