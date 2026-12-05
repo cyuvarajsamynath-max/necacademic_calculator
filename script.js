@@ -1,5 +1,7 @@
 const GRADE_POINTS = { "O": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0 };
+const GRADE_COLORS = { "O": "#15803d", "A+": "#16a34a", "A": "#65a30d", "B+": "#ca8a04", "B": "#ea580c", "C": "#dc2626", "U": "#7f1d1d" };
 const STORAGE_KEY = "cgpahub_user";
+const THEME_KEY = "cgpahub_theme";
 
 const splash = document.getElementById("splash");
 const loginScreen = document.getElementById("loginScreen");
@@ -13,7 +15,10 @@ const app = document.getElementById("app");
 const rowsBox = document.getElementById("rows");
 const gpaValue = document.getElementById("gpaValue");
 const gpaNote = document.getElementById("gpaNote");
-const meterFill = document.getElementById("meterFill");
+const gaugeArc = document.getElementById("gaugeArc");
+const moodEl = document.getElementById("mood");
+const confettiCanvas = document.getElementById("confetti");
+const themeBtn = document.getElementById("themeBtn");
 const toast = document.getElementById("toast");
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -265,11 +270,11 @@ function addRow(focusIt) {
       <option selected>3</option>
       <option>4</option>
     </select>
-    <select class="grade" aria-label="Grade">
-      <option value="">Grade</option>
-      ${Object.keys(GRADE_POINTS).map(g => `<option value="${g}">${g}</option>`).join("")}
-    </select>
     <button type="button" class="btn-remove" aria-label="Remove subject">✕</button>
+    <input type="hidden" class="grade" value="">
+    <div class="pills" role="group" aria-label="Choose grade">
+      ${Object.keys(GRADE_POINTS).map(g => `<button type="button" class="pill" data-grade="${g}" style="--pc:${GRADE_COLORS[g]}" aria-pressed="false">${g}</button>`).join("")}
+    </div>
   `;
   rowsBox.appendChild(row);
   if (focusIt) row.querySelector(".subject-name").focus({ preventScroll: false });
@@ -310,6 +315,82 @@ function showGpa(target) {
   gpaFrame = requestAnimationFrame(step);
 }
 
+const ARC_LENGTH = 326.73;
+let wasHigh = false;
+
+function setGauge(gpa) {
+  gaugeArc.style.strokeDashoffset = ARC_LENGTH * (1 - Math.min(gpa, 10) / 10);
+}
+
+function moodFor(gpa) {
+  if (gpa >= 9) return "🤩";
+  if (gpa >= 8) return "😎";
+  if (gpa >= 7) return "😊";
+  if (gpa >= 6) return "🙂";
+  if (gpa >= 5) return "😅";
+  return "😬";
+}
+
+// ---------- Confetti (when GPA reaches 9 or more) ----------
+function launchConfetti() {
+  if (reduceMotion) return;
+  const ctx = confettiCanvas.getContext("2d");
+  confettiCanvas.width = window.innerWidth;
+  confettiCanvas.height = window.innerHeight;
+  const colors = ["#facc15", "#1e3a8a", "#22c55e", "#ef4444", "#38bdf8", "#f97316"];
+  const pieces = [];
+  for (let i = 0; i < 140; i++) {
+    pieces.push({
+      x: confettiCanvas.width / 2,
+      y: confettiCanvas.height * 0.35,
+      vx: (Math.random() - 0.5) * 16,
+      vy: Math.random() * -14 - 4,
+      size: 6 + Math.random() * 6,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.4,
+      color: colors[i % colors.length]
+    });
+  }
+  const start = performance.now();
+  function frame(now) {
+    const age = now - start;
+    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    pieces.forEach(function (p) {
+      p.vy += 0.35;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vr;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - age / 2600);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+      ctx.restore();
+    });
+    if (age < 2600) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Dark mode ----------
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  themeBtn.textContent = theme === "dark" ? "☀️" : "🌙";
+  themeBtn.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
+}
+themeBtn.addEventListener("click", function () {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+});
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+  applyTheme(saved === "dark" ? "dark" : "light");
+})();
+
 function remarkFor(gpa) {
   if (gpa >= 9) return "Outstanding work!";
   if (gpa >= 8) return "Excellent. Keep it up.";
@@ -337,12 +418,23 @@ function calculate() {
     cancelAnimationFrame(gpaFrame);
     shownGpa = 0;
     gpaValue.textContent = "–";
-    meterFill.style.width = "0%";
+    setGauge(0);
+    moodEl.textContent = "🎯";
+    wasHigh = false;
     gpaNote.textContent = "Pick a grade for at least one subject.";
   } else {
     const gpa = points / credits;
     showGpa(gpa);
-    meterFill.style.width = (gpa * 10) + "%";
+    setGauge(gpa);
+    const mood = moodFor(gpa);
+    if (moodEl.textContent !== mood) {
+      moodEl.textContent = mood;
+      moodEl.classList.remove("bounce");
+      void moodEl.offsetWidth;
+      moodEl.classList.add("bounce");
+    }
+    if (gpa >= 9 && !wasHigh) launchConfetti();
+    wasHigh = gpa >= 9;
     gpaNote.textContent = remarkFor(gpa);
   }
   document.getElementById("countValue").textContent = count;
@@ -363,6 +455,27 @@ document.getElementById("resetAll").addEventListener("click", function () {
 rowsBox.addEventListener("input", calculate);
 
 rowsBox.addEventListener("click", function (event) {
+  const pill = event.target.closest(".pill");
+  if (pill) {
+    const row = pill.closest(".row");
+    const hidden = row.querySelector(".grade");
+    const wasActive = pill.classList.contains("active");
+    row.querySelectorAll(".pill").forEach(function (p) {
+      p.classList.remove("active");
+      p.setAttribute("aria-pressed", "false");
+    });
+    if (wasActive) {
+      hidden.value = "";
+      row.style.removeProperty("--gc");
+    } else {
+      pill.classList.add("active");
+      pill.setAttribute("aria-pressed", "true");
+      hidden.value = pill.dataset.grade;
+      row.style.setProperty("--gc", GRADE_COLORS[hidden.value]);
+    }
+    hidden.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
   const removeBtn = event.target.closest(".btn-remove");
   if (!removeBtn) return;
   const row = removeBtn.closest(".row");
