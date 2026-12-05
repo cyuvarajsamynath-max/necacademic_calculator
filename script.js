@@ -30,24 +30,6 @@ function clearUser() {
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
 }
 
-// ---------- Floating grade chips on the splash and login backgrounds ----------
-function buildChips() {
-  const labels = ["O", "A+", "A", "B+", "B", "C", "10", "9", "8", "7"];
-  document.querySelectorAll(".chips").forEach(function (box) {
-    labels.forEach(function (text, i) {
-      const chip = document.createElement("span");
-      chip.className = "chip" + (i % 3 === 0 ? " gold" : "");
-      chip.textContent = text;
-      chip.style.setProperty("--x", (4 + i * 9.5) + "%");
-      chip.style.setProperty("--s", (28 + (i * 13) % 44) + "px");
-      chip.style.setProperty("--d", (9 + (i * 5) % 8) + "s");
-      chip.style.setProperty("--delay", "-" + ((i * 3) % 9) + "s");
-      chip.style.setProperty("--r", (i % 2 ? 1 : -1) * (40 + i * 8) + "deg");
-      box.appendChild(chip);
-    });
-  });
-}
-
 // ---------- Small helpers ----------
 let toastTimer;
 function showToast(message) {
@@ -64,8 +46,26 @@ function initialsOf(name) {
   return (first + last).toUpperCase();
 }
 
-// ---------- 1. Splash -> 2. Login (or straight to the app) ----------
+// ---------- Page navigation (browser Back goes login -> splash) ----------
+// Page 1 = splash, page 2 = login, page 3 = app
+history.replaceState({ page: "splash" }, "");
+
+function showSplash() {
+  splashClicked = false;
+  clearTimeout(appTimer);
+  app.hidden = true;
+  app.classList.remove("entered");
+  loginScreen.hidden = true;
+  loginScreen.classList.remove("show", "leaving");
+  document.body.classList.add("locked");
+  window.scrollTo(0, 0);
+  splash.hidden = false;
+  splash.classList.remove("slide-up");
+}
+
 let splashClicked = false;
+let appTimer;
+
 splash.addEventListener("click", function () {
   if (splashClicked) return;
   splashClicked = true;
@@ -73,15 +73,42 @@ splash.addEventListener("click", function () {
 
   const user = getUser();
   if (user) {
+    history.pushState({ page: "app" }, "");
     showApp(user, 450);
   } else {
+    history.pushState({ page: "login" }, "");
     showLogin();
   }
 });
 
 splash.addEventListener("transitionend", function (event) {
-  if (event.target === splash && event.propertyName === "transform") {
+  if (event.target === splash && event.propertyName === "transform" && splash.classList.contains("slide-up")) {
     splash.hidden = true;
+  }
+});
+
+window.addEventListener("popstate", function (event) {
+  const page = event.state && event.state.page;
+  if (page === "login") {
+    // Coming back to the login page
+    app.hidden = true;
+    app.classList.remove("entered");
+    document.body.classList.add("locked");
+    splash.hidden = true;
+    showLogin();
+  } else if (page === "app") {
+    const user = getUser();
+    if (user) {
+      splash.hidden = true;
+      loginScreen.hidden = true;
+      showApp(user, 0);
+    } else {
+      history.replaceState({ page: "login" }, "");
+      splash.hidden = true;
+      showLogin();
+    }
+  } else {
+    showSplash();
   }
 });
 
@@ -147,6 +174,7 @@ loginForm.addEventListener("submit", function (event) {
   loginBtn.querySelector(".btn-text").textContent = "Signing in";
   setTimeout(function () {
     loginScreen.classList.add("leaving");
+    history.replaceState({ page: "app" }, "");
     showApp(user, 250);
     setTimeout(function () {
       loginScreen.hidden = true;
@@ -163,7 +191,8 @@ function showApp(user, delay) {
   document.getElementById("userRollShown").textContent = user.roll;
   document.getElementById("greeting").textContent = "Hi, " + user.name.split(" ")[0] + ".";
 
-  setTimeout(function () {
+  clearTimeout(appTimer);
+  appTimer = setTimeout(function () {
     app.hidden = false;
     document.body.classList.remove("locked");
     window.scrollTo(0, 0);
@@ -186,6 +215,7 @@ document.getElementById("logoutBtn").addEventListener("click", function () {
   setError(nameInput, nameError, "");
   setError(rollInput, rollError, "");
   resetRows();
+  history.replaceState({ page: "login" }, "");
   showLogin();
   showToast("You are logged out.");
 });
@@ -345,5 +375,4 @@ rowsBox.addEventListener("click", function (event) {
 });
 
 // ---------- Start ----------
-buildChips();
 resetRows();
