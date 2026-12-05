@@ -7,6 +7,9 @@
   --bg: #f4f6fb;
   --line: #d9deea;
   --white: #ffffff;
+  --surface: #ffffff;
+  --link: #1e3a8a;
+  --grid: rgba(30, 58, 138, 0.05);
   --error: #b42318;
   --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.25);
@@ -23,6 +26,10 @@ body {
   background: var(--bg);
   color: var(--ink);
   line-height: 1.6;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 body.locked { overflow: hidden; }
@@ -114,7 +121,7 @@ body.locked { overflow: hidden; }
   width: min(420px, 100%);
   padding: 34px 30px 30px;
   border-radius: 18px;
-  background: var(--white);
+  background: var(--surface);
   box-shadow: 0 30px 70px rgba(8, 16, 46, 0.45);
   opacity: 0;
   transform: translateY(50px) scale(0.95);
@@ -198,8 +205,8 @@ body.locked { overflow: hidden; }
 .btn-primary { background: var(--navy); color: var(--white); }
 .btn-primary:hover { background: var(--navy-dark); box-shadow: 0 8px 20px rgba(30, 58, 138, 0.35); }
 
-.btn-outline { background: transparent; color: var(--navy); border-color: var(--navy); }
-.btn-outline:hover { background: var(--navy); color: var(--white); }
+.btn-outline { background: transparent; color: var(--link); border-color: var(--link); }
+.btn-outline:hover { background: var(--link); color: var(--surface); }
 
 .btn-quiet { background: transparent; color: var(--muted); }
 .btn-quiet:hover { background: #e6e9f2; color: var(--ink); }
@@ -244,10 +251,10 @@ body.locked { overflow: hidden; }
   justify-content: space-between;
   align-items: center;
   padding: 12px 5%;
-  background: var(--white);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.brand { font-size: 1.4rem; font-weight: 800; color: var(--navy); text-decoration: none; }
+.brand { font-size: 1.4rem; font-weight: 800; color: var(--link); text-decoration: none; }
 .brand span { color: #c9a100; }
 .header-actions { display: flex; align-items: center; gap: 14px; }
 .header-actions .btn { min-height: 42px; padding: 0 18px; }
@@ -312,7 +319,7 @@ body.locked { overflow: hidden; }
 }
 
 .subjects-panel {
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 24px;
@@ -337,7 +344,7 @@ input, select {
   padding: 0 12px;
   border: 1.5px solid var(--line);
   border-radius: 10px;
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
@@ -416,3 +423,87 @@ input:focus, select:focus { outline: none; border-color: var(--navy); box-shadow
     transform: none;
   }
 }
+
+
+/* =====================================================
+   Creative upgrade: dark mode, grade pills, gauge, confetti
+   ===================================================== */
+[data-theme="dark"] {
+  --bg: #0b1129;
+  --surface: #151f4a;
+  --ink: #e8ecfa;
+  --muted: #9aa6c9;
+  --line: #2a3768;
+  --link: #9db4ff;
+  --grid: rgba(255, 255, 255, 0.035);
+}
+[data-theme="dark"] .btn-quiet:hover { background: #222e63; }
+[data-theme="dark"] .btn-remove:hover { background: #4a1f24; color: #ff9d94; }
+body, .site-header, .subjects-panel, input, select { transition: background-color 0.4s, color 0.4s, border-color 0.4s; }
+
+.icon-btn {
+  width: 42px;
+  height: 42px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 1.15rem;
+  cursor: pointer;
+  transition: transform 0.4s var(--ease-spring), border-color 0.2s;
+}
+.icon-btn:hover { transform: rotate(25deg) scale(1.1); border-color: var(--link); }
+
+/* Each subject is a small card that takes the colour of its grade */
+.row {
+  grid-template-columns: 1fr 96px 44px;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-left: 6px solid var(--gc, var(--line));
+  border-radius: 12px;
+  background: var(--surface);
+  transition: border-color 0.3s, box-shadow 0.3s, transform 0.2s;
+}
+.row:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(30, 58, 138, 0.12); }
+.row .subject-name { grid-column: auto; }
+.row-head { display: none; }
+
+.pills { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  min-width: 42px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-spring), background 0.2s, color 0.2s, border-color 0.2s;
+}
+.pill:hover { transform: translateY(-3px); border-color: var(--pc); }
+.pill.active { background: var(--pc); border-color: var(--pc); color: #fff; transform: scale(1.12); }
+.pill.active { animation: pillPop 0.35s var(--ease-spring); }
+@keyframes pillPop { 0% { transform: scale(0.8); } 100% { transform: scale(1.12); } }
+
+/* GPA gauge */
+.gauge { position: relative; width: 190px; height: 190px; margin: 14px auto 6px; }
+.gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.g-track, .g-arc { fill: none; stroke-width: 9; }
+.g-track { stroke: rgba(255, 255, 255, 0.18); }
+.g-arc {
+  stroke: var(--gold);
+  stroke-linecap: round;
+  stroke-dasharray: 326.73;
+  stroke-dashoffset: 326.73;
+  transition: stroke-dashoffset 0.9s var(--ease-out);
+}
+.gauge-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.gauge-center .gpa-value { font-size: 3rem; line-height: 1; }
+.mood { margin-top: 4px; font-size: 1.6rem; transition: transform 0.4s var(--ease-spring); }
+.mood.bounce { animation: pop 0.5s var(--ease-spring); }
+.result-label, .gpa-note { text-align: center; }
+
+#confetti { position: fixed; inset: 0; z-index: 40; width: 100%; height: 100%; pointer-events: none; }
