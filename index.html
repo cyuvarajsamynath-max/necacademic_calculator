@@ -13,6 +13,7 @@
 
   <!-- 1. Entrance screen -->
   <button type="button" id="splash" aria-label="Enter CGPAHub">
+    <span class="aurora" aria-hidden="true"><i></i><i></i><i></i></span>
     <span class="logo" aria-hidden="true">
       <span class="ch" style="--i:0">C</span><span class="ch" style="--i:1">G</span><span class="ch" style="--i:2">P</span><span class="ch" style="--i:3">A</span><span class="ch gold" style="--i:4">H</span><span class="ch gold" style="--i:5">u</span><span class="ch gold" style="--i:6">b</span>
     </span>
@@ -22,6 +23,7 @@
 
   <!-- 2. Login screen (name + roll number) -->
   <section id="loginScreen" hidden aria-labelledby="loginTitle">
+    <span class="aurora" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="login-card">
       <p class="login-brand">CGPA<span>Hub</span></p>
       <h2 id="loginTitle">Welcome! Who's calculating?</h2>
@@ -30,13 +32,13 @@
       <form id="loginForm" class="login-form" novalidate>
         <div class="field">
           <label for="userName">Full name</label>
-          <input id="userName" name="name" type="text" placeholder="e.g. Prabakaran" autocomplete="name" maxlength="40" aria-describedby="nameError">
+          <input id="userName" name="name" type="text" placeholder="e.g. Priya Sharma" autocomplete="name" maxlength="40" aria-describedby="nameError">
           <p class="field-error" id="nameError" role="alert"></p>
         </div>
 
         <div class="field">
           <label for="rollNo">Roll number</label>
-          <input id="rollNo" name="roll" type="text" placeholder="e.g. 25100004" autocomplete="off" autocapitalize="characters" maxlength="20" aria-describedby="rollError">
+          <input id="rollNo" name="roll" type="text" placeholder="e.g. 21CS104" autocomplete="off" autocapitalize="characters" maxlength="20" aria-describedby="rollError">
           <p class="field-error" id="rollError" role="alert"></p>
         </div>
 
@@ -68,7 +70,7 @@
     <main>
       <section class="hero">
         <p class="greeting"><span class="wave" aria-hidden="true">👋</span> <span id="greeting"></span></p>
-        <h1>Know your GPA before the results arrive.</h1>
+        <h1 id="heroTitle">Know your GPA before the results arrive.</h1>
         <p class="hero-text">Add your subjects, pick your grades, and watch your GPA update as you go.</p>
         <div class="hero-actions">
           <a href="#calculator" class="btn btn-primary">Calculate my GPA</a>
@@ -106,11 +108,12 @@
       </section>
     </main>
 
-    <footer class="site-footer">
+    <footer class="site-footer reveal">
       <p>Built as a learning project. Check your college's grade-point table before relying on the result.</p>
     </footer>
   </div>
 
+  <div id="scrollBar" aria-hidden="true"></div>
   <canvas id="confetti" aria-hidden="true"></canvas>
   <div id="toast" role="status" aria-live="polite"></div>
 
