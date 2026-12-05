@@ -27,28 +27,6 @@ body {
 
 body.locked { overflow: hidden; }
 
-/* ---------- Floating grade chips (splash + login background) ---------- */
-.chips {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.chip {
-  position: absolute;
-  bottom: -80px;
-  left: var(--x);
-  font-weight: 800;
-  font-size: var(--s);
-  color: rgba(255, 255, 255, 0.1);
-  animation: chipUp var(--d) linear var(--delay) infinite;
-}
-.chip.gold { color: rgba(250, 204, 21, 0.2); }
-@keyframes chipUp {
-  from { transform: translateY(0) rotate(0deg); }
-  to   { transform: translateY(-125vh) rotate(var(--r)); }
-}
-
 /* ---------- 1. Splash (entrance) ---------- */
 #splash {
   position: fixed;
@@ -437,5 +415,4 @@ input:focus, select:focus { outline: none; border-color: var(--navy); box-shadow
     opacity: 1;
     transform: none;
   }
-  .chips { display: none; }
 }
