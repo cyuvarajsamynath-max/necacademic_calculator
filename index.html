@@ -11,57 +11,103 @@
 </head>
 <body class="locked">
 
+  <!-- 1. Entrance screen -->
   <button type="button" id="splash" aria-label="Enter CGPAHub">
-    <span class="logo">CGPA<span>Hub</span></span>
+    <span class="chips" aria-hidden="true"></span>
+    <span class="logo" aria-hidden="true">
+      <span class="ch" style="--i:0">C</span><span class="ch" style="--i:1">G</span><span class="ch" style="--i:2">P</span><span class="ch" style="--i:3">A</span><span class="ch gold" style="--i:4">H</span><span class="ch gold" style="--i:5">u</span><span class="ch gold" style="--i:6">b</span>
+    </span>
+    <span class="splash-tag">Your GPA, worked out in seconds</span>
     <span class="splash-hint">Tap anywhere to start</span>
   </button>
 
-  <header class="site-header">
-    <a href="#" class="brand">CGPA<span>Hub</span></a>
-    <nav class="header-actions">
-      <button type="button" class="btn btn-outline">Log in</button>
-      <button type="button" class="btn btn-primary">Register</button>
-    </nav>
-  </header>
+  <!-- 2. Login screen (name + roll number) -->
+  <section id="loginScreen" hidden aria-labelledby="loginTitle">
+    <span class="chips" aria-hidden="true"></span>
+    <div class="login-card">
+      <p class="login-brand">CGPA<span>Hub</span></p>
+      <h2 id="loginTitle">Welcome! Who's calculating?</h2>
+      <p class="login-sub">Enter your name and roll number to continue.</p>
 
-  <main>
-    <section class="hero">
-      <h1>Know your GPA before the results arrive.</h1>
-      <p>Add your subjects, pick your grades, and watch your GPA update as you go. Accounts that save your marks are coming next.</p>
-      <div class="hero-actions">
-        <a href="#calculator" class="btn btn-primary">Calculate my GPA</a>
-        <button type="button" class="btn btn-outline">Create account</button>
-      </div>
-    </section>
-
-    <section id="calculator" class="calculator">
-      <div class="subjects-panel">
-        <h2>Semester subjects</h2>
-        <div class="row-head" aria-hidden="true">
-          <span>Subject</span><span>Credits</span><span>Grade</span><span></span>
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="field">
+          <label for="userName">Full name</label>
+          <input id="userName" name="name" type="text" placeholder="e.g. Priya Sharma" autocomplete="name" maxlength="40" aria-describedby="nameError">
+          <p class="field-error" id="nameError" role="alert"></p>
         </div>
-        <div id="rows"></div>
-        <div class="panel-actions">
-          <button id="addRow" type="button" class="btn btn-outline">+ Add subject</button>
-          <button id="resetAll" type="button" class="btn btn-quiet">Clear all</button>
+
+        <div class="field">
+          <label for="rollNo">Roll number</label>
+          <input id="rollNo" name="roll" type="text" placeholder="e.g. 21CS104" autocomplete="off" autocapitalize="characters" maxlength="20" aria-describedby="rollError">
+          <p class="field-error" id="rollError" role="alert"></p>
         </div>
-      </div>
 
-      <aside class="result-panel" aria-live="polite">
-        <p class="result-label">Your GPA</p>
-        <p id="gpaValue" class="gpa-value">–</p>
-        <p id="gpaNote" class="gpa-note">Pick a grade for at least one subject.</p>
-        <dl>
-          <div><dt>Subjects counted</dt><dd id="countValue">0</dd></div>
-          <div><dt>Total credits</dt><dd id="creditValue">0</dd></div>
-        </dl>
-      </aside>
-    </section>
-  </main>
+        <button type="submit" id="loginBtn" class="btn btn-primary btn-block">
+          <span class="btn-text">Continue</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+      </form>
+    </div>
+  </section>
 
-  <footer class="site-footer">
-    <p>Built as a learning project. Check your college's grade-point table before relying on the result.</p>
-  </footer>
+  <!-- 3. Main app (shown after login) -->
+  <div id="app" hidden>
+    <header class="site-header">
+      <a href="#" class="brand">CGPA<span>Hub</span></a>
+      <nav class="header-actions">
+        <div class="user-chip" title="Signed in">
+          <span class="avatar" id="userAvatar" aria-hidden="true"></span>
+          <span class="user-text">
+            <span class="user-name" id="userNameShown"></span>
+            <span class="user-roll" id="userRollShown"></span>
+          </span>
+        </div>
+        <button type="button" id="logoutBtn" class="btn btn-outline">Log out</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="greeting"><span class="wave" aria-hidden="true">👋</span> <span id="greeting"></span></p>
+        <h1>Know your GPA before the results arrive.</h1>
+        <p class="hero-text">Add your subjects, pick your grades, and watch your GPA update as you go.</p>
+        <div class="hero-actions">
+          <a href="#calculator" class="btn btn-primary">Calculate my GPA</a>
+        </div>
+      </section>
+
+      <section id="calculator" class="calculator">
+        <div class="subjects-panel reveal">
+          <h2>Semester subjects</h2>
+          <div class="row-head" aria-hidden="true">
+            <span>Subject</span><span>Credits</span><span>Grade</span><span></span>
+          </div>
+          <div id="rows"></div>
+          <div class="panel-actions">
+            <button id="addRow" type="button" class="btn btn-outline">+ Add subject</button>
+            <button id="resetAll" type="button" class="btn btn-quiet">Clear all</button>
+          </div>
+        </div>
+
+        <aside class="result-panel reveal" aria-live="polite">
+          <p class="result-label">Your GPA</p>
+          <p id="gpaValue" class="gpa-value">–</p>
+          <div class="meter" aria-hidden="true"><span id="meterFill"></span></div>
+          <p id="gpaNote" class="gpa-note">Pick a grade for at least one subject.</p>
+          <dl>
+            <div><dt>Subjects counted</dt><dd id="countValue">0</dd></div>
+            <div><dt>Total credits</dt><dd id="creditValue">0</dd></div>
+          </dl>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Built as a learning project. Check your college's grade-point table before relying on the result.</p>
+    </footer>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="script.js"></script>
 </body>
