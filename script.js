@@ -1,5 +1,5 @@
-const GRADE_POINTS = { "S": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0 };
-const GRADE_COLORS = { "S": "#15803d", "A+": "#16a34a", "A": "#65a30d", "B+": "#ca8a04", "B": "#ea580c", "C": "#dc2626", "U": "#7f1d1d" };
+const GRADE_POINTS = { "O": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "U": 0 };
+const GRADE_COLORS = { "O": "#15803d", "A+": "#16a34a", "A": "#65a30d", "B+": "#ca8a04", "B": "#ea580c", "C": "#dc2626", "U": "#7f1d1d" };
 const STORAGE_KEY = "cgpahub_user";
 const THEME_KEY = "cgpahub_theme";
 
@@ -193,6 +193,7 @@ loginForm.addEventListener("submit", function (event) {
 
 // ---------- 3. App ----------
 function showApp(user, delay) {
+  startCalculator(user.roll);
   document.getElementById("userAvatar").textContent = initialsOf(user.name);
   document.getElementById("userNameShown").textContent = user.name;
   document.getElementById("userRollShown").textContent = user.roll;
@@ -221,7 +222,7 @@ document.getElementById("logoutBtn").addEventListener("click", function () {
   loginForm.reset();
   setError(nameInput, nameError, "");
   setError(rollInput, rollError, "");
-  resetRows();
+  stopCalculator();
   history.replaceState({ page: "login" }, "");
   showLogin();
   showToast("You are logged out.");
@@ -259,64 +260,6 @@ document.addEventListener("click", function (event) {
   btn.appendChild(dot);
   setTimeout(function () { dot.remove(); }, 650);
 });
-
-// ---------- Subject rows ----------
-function addRow(focusIt, index) {
-  const row = document.createElement("div");
-  row.className = "row";
-  row.style.setProperty("--n", index || 0);
-  row.innerHTML = `
-    <input type="text" class="subject-name" placeholder="Subject name" aria-label="Subject name">
-    <select class="credits" aria-label="Credits">
-      <option>1</option>
-      <option>2</option>
-      <option selected>3</option>
-      <option>4</option>
-    </select>
-    <button type="button" class="btn-remove" aria-label="Remove subject">✕</button>
-    <input type="hidden" class="grade" value="">
-    <div class="pills" role="group" aria-label="Choose grade">
-      ${Object.keys(GRADE_POINTS).map(g => `<button type="button" class="pill" data-grade="${g}" style="--pc:${GRADE_COLORS[g]}" aria-pressed="false">${g}</button>`).join("")}
-    </div>
-  `;
-  rowsBox.appendChild(row);
-  if (focusIt) row.querySelector(".subject-name").focus({ preventScroll: false });
-}
-
-function resetRows() {
-  rowsBox.innerHTML = "";
-  for (let i = 0; i < 4; i++) addRow(false, i);
-  calculate();
-}
-
-// ---------- GPA calculation (same formula as your Python code) ----------
-let shownGpa = 0;
-let gpaFrame = 0;
-
-function showGpa(target) {
-  cancelAnimationFrame(gpaFrame);
-  gpaValue.classList.remove("pop");
-  void gpaValue.offsetWidth;
-  gpaValue.classList.add("pop");
-
-  if (reduceMotion) {
-    shownGpa = target;
-    gpaValue.textContent = target.toFixed(2);
-    return;
-  }
-  const from = shownGpa;
-  const start = performance.now();
-  const duration = 650;
-
-  function step(now) {
-    const t = Math.min((now - start) / duration, 1);
-    const eased = 1 - Math.pow(1 - t, 3);
-    shownGpa = from + (target - from) * eased;
-    gpaValue.textContent = shownGpa.toFixed(2);
-    if (t < 1) gpaFrame = requestAnimationFrame(step);
-  }
-  gpaFrame = requestAnimationFrame(step);
-}
 
 const ARC_LENGTH = 326.73;
 let wasHigh = false;
@@ -421,24 +364,237 @@ function remarkFor(gpa) {
   return "Low for now. Check your grades again.";
 }
 
-function calculate() {
-  let points = 0;
-  let credits = 0;
-  let count = 0;
+// ---------- Curriculum and saved marks ----------
+const CURR = window.CURRICULUM || {};
+const ELECTIVES = window.ELECTIVES || {};
+const SEM_COUNT = 8;
 
-  rowsBox.querySelectorAll(".row").forEach(function (row) {
-    const grade = row.querySelector(".grade").value;
-    const c = Number(row.querySelector(".credits").value);
-    if (grade === "") return;          // skip subjects without a grade
-    points += c * GRADE_POINTS[grade];
-    credits += c;
-    count++;
+const semTabs = document.getElementById("semTabs");
+const semInfo = document.getElementById("semInfo");
+const gpaLabel = document.getElementById("gpaLabel");
+const cgpaValue = document.getElementById("cgpaValue");
+const cgpaNote = document.getElementById("cgpaNote");
+const semBars = document.getElementById("semBars");
+
+let state = { sem: 1, data: {} };   // data[semester] = { grades, electives, extras }
+let currentRoll = null;
+
+function semData(n) {
+  if (!state.data[n]) state.data[n] = { grades: {}, electives: {}, extras: [] };
+  return state.data[n];
+}
+
+function storageKey() { return "cgpahub_marks_" + currentRoll; }
+
+function loadMarks(roll) {
+  currentRoll = roll;
+  state = { sem: 1, data: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey()));
+    if (saved && saved.data) state = saved;
+  } catch (e) {}
+}
+
+function saveMarks() {
+  if (!currentRoll) return;
+  try { localStorage.setItem(storageKey(), JSON.stringify(state)); } catch (e) {}
+}
+
+// ---------- Numbers that count up ----------
+function countTo(el, target, decimals) {
+  cancelAnimationFrame(el._frame);
+  const from = el._shown || 0;
+  if (reduceMotion) {
+    el._shown = target;
+    el.textContent = target.toFixed(decimals);
+    return;
+  }
+  const start = performance.now();
+  function step(now) {
+    const t = Math.min((now - start) / 650, 1);
+    el._shown = from + (target - from) * (1 - Math.pow(1 - t, 3));
+    el.textContent = el._shown.toFixed(decimals);
+    if (t < 1) el._frame = requestAnimationFrame(step);
+  }
+  el._frame = requestAnimationFrame(step);
+}
+
+function showNumber(el, value) {
+  const text = value.toFixed(2);
+  countTo(el, value, 2);
+  if (el._last !== text) {
+    el.classList.remove("pop");
+    void el.offsetWidth;
+    el.classList.add("pop");
+    el._last = text;
+  }
+}
+
+function clearNumber(el) {
+  cancelAnimationFrame(el._frame);
+  el._shown = 0;
+  el._last = "";
+  el.textContent = "–";
+}
+
+// ---------- GPA maths (same formula as your Python code) ----------
+function semStats(n) {
+  const out = { points: 0, credits: 0, count: 0, total: 0 };
+  (CURR[n] || []).forEach(function (course) { out.total += course.credits; });
+  const sd = state.data[n];
+  if (!sd) return out;
+  (CURR[n] || []).forEach(function (course) {
+    const grade = sd.grades[course.id];
+    if (course.credits > 0 && grade) {
+      out.points += course.credits * GRADE_POINTS[grade];
+      out.credits += course.credits;
+      out.count++;
+    }
   });
+  sd.extras.forEach(function (extra) {
+    if (extra.grade) {
+      const credits = Number(extra.credits);
+      out.points += credits * GRADE_POINTS[extra.grade];
+      out.credits += credits;
+      out.count++;
+    }
+  });
+  return out;
+}
 
-  if (credits === 0) {
-    cancelAnimationFrame(gpaFrame);
-    shownGpa = 0;
-    gpaValue.textContent = "–";
+// ---------- Build the page parts ----------
+function makePills(selected) {
+  const box = document.createElement("div");
+  box.className = "pills";
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Choose grade");
+  Object.keys(GRADE_POINTS).forEach(function (g) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pill" + (g === selected ? " active" : "");
+    b.dataset.grade = g;
+    b.style.setProperty("--pc", GRADE_COLORS[g]);
+    b.setAttribute("aria-pressed", g === selected ? "true" : "false");
+    b.textContent = g;
+    box.appendChild(b);
+  });
+  return box;
+}
+
+function courseRow(course, sd, order) {
+  const row = document.createElement("div");
+  row.className = "row course" + (course.credits === 0 ? " nocredit" : "");
+  row.dataset.id = course.id;
+  row.style.setProperty("--n", order);
+
+  const info = document.createElement("div");
+  info.className = "course-info";
+  const code = document.createElement("span");
+  code.className = "code";
+  code.textContent = course.code;
+  info.appendChild(code);
+
+  if (course.pool) {
+    const select = document.createElement("select");
+    select.className = "elective-select";
+    select.setAttribute("aria-label", course.name);
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = course.name + ": choose your course";
+    select.appendChild(first);
+    (ELECTIVES[course.pool] || []).forEach(function (e) {
+      const opt = document.createElement("option");
+      opt.value = e.code;
+      opt.textContent = e.name + " (" + e.code + ")";
+      select.appendChild(opt);
+    });
+    select.value = sd.electives[course.id] || "";
+    info.appendChild(select);
+  } else {
+    const name = document.createElement("span");
+    name.className = "cname";
+    name.textContent = course.name;
+    info.appendChild(name);
+  }
+
+  const badge = document.createElement("span");
+  badge.className = "credit-badge";
+  badge.textContent = course.credits === 0 ? "Non-credit" : course.credits + (course.credits === 1 ? " credit" : " credits");
+  row.appendChild(info);
+  row.appendChild(badge);
+
+  if (course.credits > 0) {
+    const grade = sd.grades[course.id] || "";
+    if (grade) row.style.setProperty("--gc", GRADE_COLORS[grade]);
+    row.appendChild(makePills(grade));
+  } else {
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = "Not counted in GPA.";
+    row.appendChild(note);
+  }
+  return row;
+}
+
+function extraRow(extra, index, order) {
+  const row = document.createElement("div");
+  row.className = "row extra";
+  row.dataset.index = index;
+  row.style.setProperty("--n", order);
+  row.innerHTML = `
+    <input type="text" class="subject-name" placeholder="Extra subject name" aria-label="Subject name">
+    <select class="credits" aria-label="Credits">
+      <option>1</option><option>2</option><option>3</option><option>4</option>
+    </select>
+    <button type="button" class="btn-remove" aria-label="Remove subject">✕</button>
+  `;
+  row.querySelector(".subject-name").value = extra.name || "";
+  row.querySelector(".credits").value = String(extra.credits || 3);
+  if (extra.grade) row.style.setProperty("--gc", GRADE_COLORS[extra.grade]);
+  row.appendChild(makePills(extra.grade || ""));
+  return row;
+}
+
+function buildRows() {
+  rowsBox.innerHTML = "";
+  const sd = semData(state.sem);
+  const list = CURR[state.sem] || [];
+  list.forEach(function (course, i) { rowsBox.appendChild(courseRow(course, sd, i)); });
+  sd.extras.forEach(function (extra, i) { rowsBox.appendChild(extraRow(extra, i, list.length + i)); });
+}
+
+function buildTabsAndBars() {
+  if (semTabs.children.length === 0) {
+    for (let n = 1; n <= SEM_COUNT; n++) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "sem-tab";
+      tab.dataset.sem = n;
+      tab.textContent = n;
+      tab.setAttribute("aria-label", "Semester " + n);
+      semTabs.appendChild(tab);
+    }
+  }
+  if (semBars.children.length === 0) {
+    for (let n = 1; n <= SEM_COUNT; n++) {
+      const bar = document.createElement("button");
+      bar.type = "button";
+      bar.className = "bar";
+      bar.dataset.sem = n;
+      bar.setAttribute("role", "listitem");
+      bar.innerHTML = '<span class="bar-val">–</span><span class="bar-track"><span class="bar-fill"></span></span><span class="bar-name">Sem ' + n + '</span>';
+      semBars.appendChild(bar);
+    }
+  }
+}
+
+// ---------- Show the numbers ----------
+function refresh(celebrate) {
+  const s = semStats(state.sem);
+  gpaLabel.textContent = "Semester " + state.sem + " GPA";
+
+  if (s.credits === 0) {
+    clearNumber(gpaValue);
     setGauge(0);
     moodEl.textContent = "🎯";
     wasHigh = false;
@@ -446,8 +602,8 @@ function calculate() {
     gaugeEl.classList.remove("high");
     gpaNote.textContent = "Pick a grade for at least one subject.";
   } else {
-    const gpa = points / credits;
-    showGpa(gpa);
+    const gpa = s.points / s.credits;
+    showNumber(gpaValue, gpa);
     setGauge(gpa);
     const mood = moodFor(gpa);
     if (moodEl.textContent !== mood) {
@@ -456,61 +612,168 @@ function calculate() {
       void moodEl.offsetWidth;
       moodEl.classList.add("bounce");
     }
-    if (gpa >= 9 && !wasHigh) launchConfetti();
+    if (celebrate && gpa >= 9 && !wasHigh) launchConfetti();
     wasHigh = gpa >= 9;
     gaugeEl.classList.remove("idle");
     gaugeEl.classList.toggle("high", gpa >= 9);
     gpaNote.textContent = remarkFor(gpa);
   }
-  setStat(document.getElementById("countValue"), count);
-  setStat(document.getElementById("creditValue"), credits);
+  setStat(document.getElementById("countValue"), s.count);
+  setStat(document.getElementById("creditValue"), s.credits);
+  semInfo.textContent = "Semester " + state.sem + " has " + s.total + " credits. Graded so far: " + s.credits + " credits.";
+
+  // CGPA across all semesters, tabs and bars
+  let allPoints = 0;
+  let allCredits = 0;
+  let semsCounted = 0;
+  for (let n = 1; n <= SEM_COUNT; n++) {
+    const st = semStats(n);
+    allPoints += st.points;
+    allCredits += st.credits;
+    const gpaN = st.credits > 0 ? st.points / st.credits : null;
+    if (gpaN !== null) semsCounted++;
+
+    const tab = semTabs.children[n - 1];
+    tab.classList.toggle("active", n === state.sem);
+    tab.classList.toggle("has-data", st.count > 0);
+    tab.setAttribute("aria-pressed", n === state.sem ? "true" : "false");
+
+    const bar = semBars.children[n - 1];
+    bar.classList.toggle("active", n === state.sem);
+    bar.querySelector(".bar-val").textContent = gpaN === null ? "–" : gpaN.toFixed(2);
+    bar.querySelector(".bar-fill").style.height = gpaN === null ? "0%" : (gpaN * 10) + "%";
+  }
+
+  if (allCredits === 0) {
+    clearNumber(cgpaValue);
+    cgpaNote.textContent = "Pick grades in any semester to see your CGPA.";
+  } else {
+    showNumber(cgpaValue, allPoints / allCredits);
+    cgpaNote.textContent = "Calculated from " + semsCounted + (semsCounted === 1 ? " semester." : " semesters.");
+  }
+  setStat(document.getElementById("cgpaSems"), semsCounted);
+  setStat(document.getElementById("cgpaCredits"), allCredits);
+}
+
+function selectSemester(n) {
+  state.sem = n;
+  saveMarks();
+  buildRows();
+  refresh(false);
+}
+
+function startCalculator(roll) {
+  loadMarks(roll);
+  buildTabsAndBars();
+  selectSemester(state.sem >= 1 && state.sem <= SEM_COUNT ? state.sem : 1);
+}
+
+function stopCalculator() {
+  saveMarks();
+  currentRoll = null;
+  state = { sem: 1, data: {} };
+  rowsBox.innerHTML = "";
 }
 
 // ---------- Events ----------
+semTabs.addEventListener("click", function (event) {
+  const tab = event.target.closest(".sem-tab");
+  if (tab) selectSemester(Number(tab.dataset.sem));
+});
+
+semBars.addEventListener("click", function (event) {
+  const bar = event.target.closest(".bar");
+  if (!bar) return;
+  selectSemester(Number(bar.dataset.sem));
+  document.getElementById("calculator").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+});
+
 document.getElementById("addRow").addEventListener("click", function () {
-  addRow(true);
-  calculate();
+  const sd = semData(state.sem);
+  const extra = { name: "", credits: 3, grade: "" };
+  sd.extras.push(extra);
+  const row = extraRow(extra, sd.extras.length - 1, 0);
+  rowsBox.appendChild(row);
+  row.querySelector(".subject-name").focus();
+  saveMarks();
+  refresh(false);
 });
 
 document.getElementById("resetAll").addEventListener("click", function () {
-  resetRows();
-  showToast("All subjects cleared.");
+  delete state.data[state.sem];
+  saveMarks();
+  buildRows();
+  refresh(false);
+  showToast("Semester " + state.sem + " cleared.");
 });
 
-rowsBox.addEventListener("input", calculate);
+rowsBox.addEventListener("input", function (event) {
+  const row = event.target.closest(".row.extra");
+  if (row && event.target.classList.contains("subject-name")) {
+    semData(state.sem).extras[Number(row.dataset.index)].name = event.target.value;
+    saveMarks();
+  }
+});
+
+rowsBox.addEventListener("change", function (event) {
+  const sd = semData(state.sem);
+  if (event.target.classList.contains("elective-select")) {
+    sd.electives[event.target.closest(".row").dataset.id] = event.target.value;
+    saveMarks();
+  } else if (event.target.classList.contains("credits")) {
+    const row = event.target.closest(".row.extra");
+    sd.extras[Number(row.dataset.index)].credits = Number(event.target.value);
+    saveMarks();
+    refresh(false);
+  }
+});
 
 rowsBox.addEventListener("click", function (event) {
+  const sd = semData(state.sem);
+
+  // Choosing a grade
   const pill = event.target.closest(".pill");
   if (pill) {
     const row = pill.closest(".row");
-    const hidden = row.querySelector(".grade");
     const wasActive = pill.classList.contains("active");
+    const grade = wasActive ? "" : pill.dataset.grade;
+
     row.querySelectorAll(".pill").forEach(function (p) {
       p.classList.remove("active");
       p.setAttribute("aria-pressed", "false");
     });
-    if (wasActive) {
-      hidden.value = "";
-      row.style.removeProperty("--gc");
-    } else {
+    if (grade) {
       pill.classList.add("active");
       pill.setAttribute("aria-pressed", "true");
-      hidden.value = pill.dataset.grade;
-      row.style.setProperty("--gc", GRADE_COLORS[hidden.value]);
+      row.style.setProperty("--gc", GRADE_COLORS[grade]);
       const box = pill.getBoundingClientRect();
-      sparkle(box.left + box.width / 2, box.top + box.height / 2, GRADE_COLORS[hidden.value]);
+      sparkle(box.left + box.width / 2, box.top + box.height / 2, GRADE_COLORS[grade]);
+    } else {
+      row.style.removeProperty("--gc");
     }
-    hidden.dispatchEvent(new Event("input", { bubbles: true }));
+
+    if (row.classList.contains("course")) {
+      if (grade) sd.grades[row.dataset.id] = grade;
+      else delete sd.grades[row.dataset.id];
+    } else {
+      sd.extras[Number(row.dataset.index)].grade = grade;
+    }
+    saveMarks();
+    refresh(true);
     return;
   }
+
+  // Removing an extra subject
   const removeBtn = event.target.closest(".btn-remove");
   if (!removeBtn) return;
-  const row = removeBtn.closest(".row");
+  const row = removeBtn.closest(".row.extra");
   row.classList.add("removing");
   setTimeout(function () {
+    sd.extras.splice(Number(row.dataset.index), 1);
     row.remove();
-    if (rowsBox.children.length === 0) addRow(false);
-    calculate();
+    rowsBox.querySelectorAll(".row.extra").forEach(function (r, i) { r.dataset.index = i; });
+    saveMarks();
+    refresh(false);
   }, reduceMotion ? 0 : 250);
 });
 
@@ -577,5 +840,3 @@ window.addEventListener("scroll", function () {
   });
 })();
 
-// ---------- Start ----------
-resetRows();
