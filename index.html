@@ -32,13 +32,13 @@
       <form id="loginForm" class="login-form" novalidate>
         <div class="field">
           <label for="userName">Full name</label>
-          <input id="userName" name="name" type="text" placeholder="e.g. Prabakran" autocomplete="name" maxlength="40" aria-describedby="nameError">
+          <input id="userName" name="name" type="text" placeholder="e.g. Priya Sharma" autocomplete="name" maxlength="40" aria-describedby="nameError">
           <p class="field-error" id="nameError" role="alert"></p>
         </div>
 
         <div class="field">
           <label for="rollNo">Roll number</label>
-          <input id="rollNo" name="roll" type="text" placeholder="e.g. 25104077" autocomplete="off" autocapitalize="characters" maxlength="20" aria-describedby="rollError">
+          <input id="rollNo" name="roll" type="text" placeholder="e.g. 21CS104" autocomplete="off" autocapitalize="characters" maxlength="20" aria-describedby="rollError">
           <p class="field-error" id="rollError" role="alert"></p>
         </div>
 
@@ -80,15 +80,23 @@
       <section id="calculator" class="calculator">
         <div class="subjects-panel reveal">
           <h2>Semester subjects</h2>
+          <p class="dept">B.E. Computer Science and Engineering, National Engineering College, Regulations 2023</p>
+
+          <div class="sem-row">
+            <span class="sem-label">Semester</span>
+            <div class="sem-tabs" id="semTabs" role="group" aria-label="Choose semester"></div>
+          </div>
+          <p class="sem-info" id="semInfo"></p>
+
           <div id="rows"></div>
           <div class="panel-actions">
-            <button id="addRow" type="button" class="btn btn-outline">+ Add subject</button>
-            <button id="resetAll" type="button" class="btn btn-quiet">Clear all</button>
+            <button id="addRow" type="button" class="btn btn-outline">+ Add extra subject</button>
+            <button id="resetAll" type="button" class="btn btn-quiet">Clear semester</button>
           </div>
         </div>
 
         <aside class="result-panel reveal" aria-live="polite">
-          <p class="result-label">Your GPA</p>
+          <p class="result-label" id="gpaLabel">Semester 1 GPA</p>
           <div class="gauge">
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle class="g-track" cx="60" cy="60" r="52"></circle>
@@ -106,10 +114,28 @@
           </dl>
         </aside>
       </section>
+
+      <section id="cgpa" class="cgpa-section reveal">
+        <div class="cgpa-card">
+          <div class="cgpa-main">
+            <p class="cgpa-label">Your CGPA</p>
+            <p id="cgpaValue" class="cgpa-value">–</p>
+            <p id="cgpaNote" class="cgpa-note">Pick grades in any semester to see your CGPA.</p>
+            <dl>
+              <div><dt>Semesters counted</dt><dd id="cgpaSems">0</dd></div>
+              <div><dt>Credits counted</dt><dd id="cgpaCredits">0</dd></div>
+            </dl>
+          </div>
+          <div class="cgpa-chart">
+            <p class="chart-title">GPA of each semester</p>
+            <div class="bars" id="semBars" role="list"></div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer reveal">
-      <p>Cupuu mukiyam Bigiluuu!</p>
+      <p>Built as a learning project. Check your college's grade-point table before relying on the result.</p>
     </footer>
   </div>
 
@@ -117,6 +143,7 @@
   <canvas id="confetti" aria-hidden="true"></canvas>
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <script src="subjects.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
